@@ -55,7 +55,7 @@ namespace app.clientesChGio.services.Implementations
                 response.Success = true;
 
                 // Evento RabbitMQ
-                await _rabbitMQService.PublishMessage(response.Result, "clienteDireccionEvent");
+                //await _rabbitMQService.PublishMessage(response.Result, "clienteDireccionEvent");
             }
             catch (Exception ex)
             {
@@ -159,7 +159,7 @@ namespace app.clientesChGio.services.Implementations
                 response.Result.Id = id;
                 response.Success = true;
 
-                await _rabbitMQService.PublishMessage(response.Result, "clienteDireccionEvent");
+                //await _rabbitMQService.PublishMessage(response.Result, "clienteDireccionEvent");
             }
             catch (Exception ex)
             {

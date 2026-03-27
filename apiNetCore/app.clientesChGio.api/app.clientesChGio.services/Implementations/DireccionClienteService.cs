@@ -1,6 +1,7 @@
 ﻿using app.clientesChGio.common.DTOs;
 using app.clientesChGio.dataAccess.repositories;
 using app.clientesChGio.entities.models;
+using app.clientesChGio.services.EventMQ;
 using app.clientesChGio.services.Interfaces;
 
 namespace app.clientesChGio.services.Implementations
@@ -8,10 +9,15 @@ namespace app.clientesChGio.services.Implementations
     public class DireccionClienteService : IDireccionClienteService
     {
         private readonly IDireccionClienteRepository _repository;
+        private readonly IClienteRepository _repositoryCliente;
+        private readonly IRabbitMQService _rabbitMQService;
 
-        public DireccionClienteService(IDireccionClienteRepository repository)
+        public DireccionClienteService(IDireccionClienteRepository repository,
+            IClienteRepository repositoryCliente, IRabbitMQService rabbitMQService)
         {
             _repository = repository;
+            _repositoryCliente = repositoryCliente; 
+            _rabbitMQService = rabbitMQService;
         }
 
         public async Task<BaseResponse<DireccionClienteDTO>> Insertar(DireccionClienteDTO dto)
@@ -36,20 +42,7 @@ namespace app.clientesChGio.services.Implementations
                 response.Result = dto;
                 response.Success = true;
 
-
-                var direccionClienteEvent = new DireccionClienteEventDto();
-                direccionClienteEvent.ClienteId = dto.ClienteId;
-                //consultar cliente por id
-                direccionClienteEvent.NombreCompleto = "";
-                direccionClienteEvent.Email = "";
-                direccionClienteEvent.DireccionCompleta = "";
-
-                //enviar a la cola
-              
-
-
-
-
+                await EnviarMensajeClienteDireccion(entity);
             }
             catch (Exception ex)
             {
@@ -130,7 +123,6 @@ namespace app.clientesChGio.services.Implementations
         public async Task<BaseResponse<DireccionClienteDTO>> Actualizar(int id, DireccionClienteDTO dto)
         {
             var response = new BaseResponse<DireccionClienteDTO>();
-
             try
             {
                 DireccionCliente entity = new()
@@ -150,6 +142,8 @@ namespace app.clientesChGio.services.Implementations
                 dto.Id = id;
                 response.Result = dto;
                 response.Success = true;
+
+                await EnviarMensajeClienteDireccion(entity);
             }
             catch (Exception ex)
             {
@@ -178,6 +172,20 @@ namespace app.clientesChGio.services.Implementations
             }
 
             return response;
+        }
+
+
+        private async Task EnviarMensajeClienteDireccion(DireccionCliente direccion)
+        {
+            var cliente = await _repositoryCliente.SeleccionarUno(direccion.ClienteId);
+
+            var direccionClienteEvent = new DireccionClienteEventDto();
+            direccionClienteEvent.ClienteId = cliente.Id;
+            //consultar cliente por id
+            direccionClienteEvent.NombreCompleto = $"{cliente.Nombre} {cliente.Apellido}";
+            direccionClienteEvent.Email = cliente.Email!;
+            direccionClienteEvent.DireccionCompleta = $"{direccion.Ciudad} - {direccion.Provincia} - {direccion.Direccion} - {direccion.CodigoPostal}";
+            await _rabbitMQService.PublishMessage(direccionClienteEvent, "clienteDireccionEvent");
         }
     }
 }
